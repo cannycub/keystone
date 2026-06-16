@@ -19,10 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Tech-agnostic entry point: CI just runs scripts/test.sh.
-      # Each repo wires its own stack into that script (and adds any
-      # language setup steps it needs above this step). The script writes
-      # a JUnit XML report into reports/ (see scripts/test.sh).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Run tests
         run: ./scripts/test.sh
 
