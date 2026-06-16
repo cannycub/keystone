@@ -5,6 +5,7 @@ import type {
   PublishedDocumentBlock,
   ManifestRetrievalProfile,
   ResourceDescriptor,
+  RuntimeStatus,
   RuntimeToolDefinition,
   RuntimeToolResult
 } from "../domain/types.js";
@@ -67,6 +68,16 @@ export class CompanyContextRuntime {
         inputSchema: tool.inputSchema
       }))
     ];
+  }
+
+  getStatus(): RuntimeStatus {
+    return {
+      buildId: this.snapshot.buildInfo.buildId,
+      diagnostics: this.snapshot.validationReport.diagnostics,
+      heldBackArtifacts: this.snapshot.validationReport.diagnostics.filter(
+        (diagnostic) => diagnostic.activationEffect === "held_back"
+      )
+    };
   }
 
   callTool(name: string, args: unknown): RuntimeToolResult {

@@ -11,6 +11,7 @@ export type {
   PublishedCorpusSnapshot,
   PublishedDocument,
   ResourceDescriptor,
+  RuntimeStatus,
   RuntimeToolDefinition,
   RuntimeToolResult,
   SourceRecord,

@@ -172,3 +172,9 @@ export interface RuntimeToolDefinition {
 }
 
 export type RuntimeToolResult = PublishedDocumentBlock | ContextBundle;
+
+export interface RuntimeStatus {
+  buildId: string;
+  diagnostics: ValidationDiagnostic[];
+  heldBackArtifacts: ValidationDiagnostic[];
+}

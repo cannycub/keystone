@@ -22,25 +22,38 @@ export function compileToolManifests(
   const profiles: ManifestRetrievalProfile[] = [];
 
   for (const manifest of manifests) {
-    const manifestDiagnostics = validateManifest(manifest, documentsById);
-    diagnostics.push(...manifestDiagnostics);
+    const manifestLevelDiagnostics = validateManifestShape(manifest);
+    diagnostics.push(...manifestLevelDiagnostics);
 
-    if (manifestDiagnostics.some((diagnostic) => diagnostic.activationEffect === "held_back")) {
+    if (manifestLevelDiagnostics.some((diagnostic) => diagnostic.activationEffect === "held_back")) {
       continue;
     }
 
+    const activeVariants = activeManifestVariants(manifest, documentsById, diagnostics);
+    if (activeVariants.length === 0) {
+      diagnostics.push({
+        subject: { kind: "tool_manifest", id: manifest.name },
+        severity: "error",
+        code: "context_tool_has_no_active_variants",
+        message: `Context Tool '${manifest.name}' has no active Variants.`,
+        activationEffect: "held_back"
+      });
+      continue;
+    }
+
+    const activeAllowedValues = activeVariants.map((variant) => variant.value);
     const profile: ManifestRetrievalProfile = {
       name: manifest.name,
       description: manifest.description,
       parameter: {
         ...manifest.parameter,
-        allowedValues: manifest.parameter.allowedValues
+        allowedValues: activeAllowedValues
       },
-      variants: manifest.variants.map((variant) => ({
+      variants: activeVariants.map((variant) => ({
         ...variant,
         documentIds: variant.documentIds
       })),
-      inputSchema: strictEnumInputSchema(manifest.parameter.name, manifest.parameter.description, manifest.parameter.allowedValues),
+      inputSchema: strictEnumInputSchema(manifest.parameter.name, manifest.parameter.description, activeAllowedValues),
       active: true
     };
 
@@ -72,10 +85,7 @@ export function strictEnumInputSchema(name: string, description: string, allowed
   };
 }
 
-function validateManifest(
-  manifest: ToolManifest,
-  documentsById: Record<string, PublishedDocument>
-): ValidationDiagnostic[] {
+function validateManifestShape(manifest: ToolManifest): ValidationDiagnostic[] {
   const diagnostics: ValidationDiagnostic[] = [];
 
   if (!isApprovedToolName(manifest.name)) {
@@ -116,10 +126,29 @@ function validateManifest(
       });
     }
 
-    validateVariantDocuments(manifest.name, variant, documentsById, diagnostics);
   }
 
   return diagnostics;
+}
+
+function activeManifestVariants(
+  manifest: ToolManifest,
+  documentsById: Record<string, PublishedDocument>,
+  diagnostics: ValidationDiagnostic[]
+): ToolManifestVariant[] {
+  const activeVariants: ToolManifestVariant[] = [];
+
+  for (const variant of manifest.variants) {
+    const beforeCount = diagnostics.length;
+    validateVariantDocuments(manifest.name, variant, documentsById, diagnostics);
+    validateVariantTokenBudget(manifest, variant, documentsById, diagnostics);
+    const variantDiagnostics = diagnostics.slice(beforeCount);
+    if (!variantDiagnostics.some((diagnostic) => diagnostic.activationEffect === "held_back")) {
+      activeVariants.push(variant);
+    }
+  }
+
+  return activeVariants;
 }
 
 function validateVariantDocuments(
@@ -141,6 +170,41 @@ function validateVariantDocuments(
     }
   }
 }
+
+function validateVariantTokenBudget(
+  manifest: ToolManifest,
+  variant: ToolManifestVariant,
+  documentsById: Record<string, PublishedDocument>,
+  diagnostics: ValidationDiagnostic[]
+): void {
+  const tokenBudget = variant.tokenBudget ?? manifest.tokenBudget;
+  if (tokenBudget === undefined) {
+    return;
+  }
+
+  const documents = variant.documentIds.map((docId) => documentsById[docId]);
+  if (documents.some((document) => !document)) {
+    return;
+  }
+
+  const tokenCount = documents.reduce((sum, document) => sum + document!.tokenCount, 0);
+  if (tokenCount > tokenBudget) {
+    diagnostics.push({
+      subject: { kind: "tool_variant", id: `${manifest.name}:${variant.value}` },
+      severity: "error",
+      code: "token_budget_exceeded",
+      message: `Variant '${variant.value}' resolves to ${tokenCount} tokens, exceeding the Token Budget of ${tokenBudget}.`,
+      dependency: {
+        kind: "token_budget",
+        tokenBudget,
+        tokenCount,
+        documentIds: variant.documentIds
+      },
+      activationEffect: "held_back"
+    });
+  }
+}
+
 
 function isApprovedToolName(name: string): boolean {
   return APPROVED_STARTER_TOOL_NAMES.has(name) || /^get_[a-z0-9_]+_context$/.test(name);
