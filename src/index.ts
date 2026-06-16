@@ -1,5 +1,6 @@
 export { getProjectDescriptor } from "./project.js";
 export type { ProjectDescriptor } from "./project.js";
+export { auditHttpRuntimeService, auditRuntime, CapturingAuditSink, StdoutAuditSink } from "./audit/audit-events.js";
 export { authenticateCaller, AuthError, protectHttpRuntimeService } from "./auth/auth-boundary.js";
 export type { CallerIdentity } from "./auth/auth-boundary.js";
 export { collectConfluencePages } from "./adapters/confluence.js";

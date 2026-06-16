@@ -1,4 +1,5 @@
 import { CompanyContextRuntime } from "../runtime/company-context-runtime.js";
+import { RuntimeValidationError } from "../runtime/company-context-runtime.js";
 import { PublishedCorpusLoader, type PublishedCorpusStore } from "../storage/published-corpus-store.js";
 
 export interface HttpRuntimeRequest {
@@ -29,21 +30,21 @@ export async function createHttpRuntimeService(options: RuntimeTransportOptions)
     runtime,
     async handle(request) {
       if (request.method === "GET" && request.path === "/mcp/tools") {
-        return { status: 200, body: runtime.listTools() };
+        return ok(runtime.listTools());
       }
       if (request.method === "GET" && request.path === "/mcp/resources") {
-        return { status: 200, body: runtime.listResources() };
+        return ok(runtime.listResources());
       }
       if (request.method === "GET" && request.path.startsWith("/mcp/resources/")) {
         const uri = decodeURIComponent(request.path.slice("/mcp/resources/".length));
-        return { status: 200, body: runtime.readResource(uri) };
+        return captureRuntimeErrors(() => runtime.readResource(uri));
       }
       if (request.method === "POST" && request.path.startsWith("/mcp/tools/")) {
         const toolName = request.path.slice("/mcp/tools/".length);
-        return { status: 200, body: runtime.callTool(toolName, request.body ?? {}) };
+        return captureRuntimeErrors(() => runtime.callTool(toolName, request.body ?? {}));
       }
       if (request.method === "GET" && request.path === "/mcp/status") {
-        return { status: 200, body: runtime.getStatus() };
+        return ok(runtime.getStatus());
       }
 
       return {
@@ -52,4 +53,28 @@ export async function createHttpRuntimeService(options: RuntimeTransportOptions)
       };
     }
   };
+}
+
+function ok(body: unknown): HttpRuntimeResponse {
+  return { status: 200, body };
+}
+
+function captureRuntimeErrors(operation: () => unknown): HttpRuntimeResponse {
+  try {
+    return ok(operation());
+  } catch (error) {
+    if (error instanceof RuntimeValidationError || error instanceof Error) {
+      const code = "code" in error && typeof error.code === "string" ? error.code : error.name;
+      return {
+        status: 400,
+        body: {
+          error: {
+            code,
+            message: error.message
+          }
+        }
+      };
+    }
+    throw error;
+  }
 }
