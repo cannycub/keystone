@@ -1,0 +1,24 @@
+{
+  "name": "company-context-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only Company Context MCP publish pipeline and runtime.",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "vitest run --reporter=default --reporter=junit --outputFile=reports/junit.xml",
+    "test:watch": "vitest",
+    "demo": "tsx src/demo/v1-demo.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.600.0",
+    "gray-matter": "^4.0.3",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.10",
+    "tsx": "^4.16.2",
+    "typescript": "^5.5.3",
+    "vitest": "^1.6.0"
+  }
+}
