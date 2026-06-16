@@ -131,3 +131,31 @@ export interface ManifestRetrievalProfile {
   inputSchema: Record<string, unknown>;
   active: true;
 }
+
+export interface ResourceDescriptor {
+  uri: string;
+  name: string;
+  title: string;
+  mimeType: "text/markdown";
+  metadata: {
+    docId: string;
+    source: SourceMetadata;
+    buildId: string;
+  };
+}
+
+export interface PublishedDocumentBlock {
+  docId: string;
+  title: string;
+  resourceUri: string;
+  source: SourceMetadata;
+  tokenCount: number;
+  contentHash: string;
+  body: string;
+}
+
+export interface RuntimeToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}

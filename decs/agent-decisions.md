@@ -6,3 +6,4 @@
 - Use `scripts/test.sh` as the canonical CI entrypoint and have Vitest emit `reports/junit.xml` for the existing GitHub test reporter.
 - For issue #3, model the `Root Corpus Index` as the explicit activation artifact with stable references to build information, document catalog, tool catalog, validation report, and document artifacts. Runtime loaders should follow those references rather than discover arbitrary objects.
 - Hold back every source record involved in a duplicate Document Identity collision. This keeps active lookup by `doc_id` unambiguous instead of picking a winner.
+- For issue #4, expose Published Documents through MCP-shaped resource and tool methods that return document blocks with metadata plus clean Markdown bodies. Runtime errors use typed exceptions so HTTP, stdio, and tests can map failures consistently later.
