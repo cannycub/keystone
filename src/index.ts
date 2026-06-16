@@ -5,6 +5,7 @@ export { canonicalServiceIdentity, collectDatadogServiceMaps } from "./adapters/
 export { collectGitAuthoredMarkdown } from "./adapters/git-authored-markdown.js";
 export { publishCorpusSnapshot } from "./publish/corpus.js";
 export { compileToolManifests } from "./publish/manifests.js";
+export { createV1StarterFixtureCorpus, starterToolManifests } from "./fixtures/v1-starter-catalog.js";
 export { CompanyContextRuntime, DocumentNotFoundError, RuntimeValidationError } from "./runtime/company-context-runtime.js";
 export type {
   BuildInformation,
