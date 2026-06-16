@@ -4,3 +4,5 @@
 
 - For issue #2, use a single TypeScript package with ES modules, Vitest, and a public `src/index.ts` entrypoint. This follows `docs/tech-stack.md` and keeps later publish/runtime slices inside one in-process bounded context.
 - Use `scripts/test.sh` as the canonical CI entrypoint and have Vitest emit `reports/junit.xml` for the existing GitHub test reporter.
+- For issue #3, model the `Root Corpus Index` as the explicit activation artifact with stable references to build information, document catalog, tool catalog, validation report, and document artifacts. Runtime loaders should follow those references rather than discover arbitrary objects.
+- Hold back every source record involved in a duplicate Document Identity collision. This keeps active lookup by `doc_id` unambiguous instead of picking a winner.
