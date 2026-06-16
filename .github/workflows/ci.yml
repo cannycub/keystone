@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Needed so the test-reporter can publish a check run with inline
+# annotations on the PR diff.
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Tech-agnostic entry point: CI just runs scripts/test.sh.
+      # Each repo wires its own stack into that script (and adds any
+      # language setup steps it needs above this step). The script writes
+      # a JUnit XML report into reports/ (see scripts/test.sh).
+      - name: Run tests
+        run: ./scripts/test.sh
+
+      # Turns the JUnit report into inline PR annotations + a summary in
+      # the Checks tab. Runs even when tests fail (if: always()), and
+      # doesn't error when no report exists yet (fail-on-error: false),
+      # so the stub stays green until real tests are wired in.
+      - name: Publish test report
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Test results
+          path: reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
