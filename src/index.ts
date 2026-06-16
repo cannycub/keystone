@@ -1,14 +1,19 @@
 export { getProjectDescriptor } from "./project.js";
 export type { ProjectDescriptor } from "./project.js";
 export { publishCorpusSnapshot } from "./publish/corpus.js";
+export { compileToolManifests } from "./publish/manifests.js";
 export { CompanyContextRuntime, DocumentNotFoundError, RuntimeValidationError } from "./runtime/company-context-runtime.js";
 export type {
   BuildInformation,
+  ContextBundle,
+  ManifestRetrievalProfile,
   PublishedDocumentBlock,
   PublishedCorpusSnapshot,
   PublishedDocument,
   ResourceDescriptor,
   RuntimeToolDefinition,
+  RuntimeToolResult,
   SourceRecord,
+  ToolManifest,
   ValidationDiagnostic
 } from "./domain/types.js";

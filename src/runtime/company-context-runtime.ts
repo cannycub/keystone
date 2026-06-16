@@ -1,9 +1,12 @@
 import type {
   PublishedCorpusSnapshot,
+  ContextBundle,
   PublishedDocument,
   PublishedDocumentBlock,
+  ManifestRetrievalProfile,
   ResourceDescriptor,
-  RuntimeToolDefinition
+  RuntimeToolDefinition,
+  RuntimeToolResult
 } from "../domain/types.js";
 
 export class DocumentNotFoundError extends Error {
@@ -56,16 +59,46 @@ export class CompanyContextRuntime {
   }
 
   listTools(): RuntimeToolDefinition[] {
-    return [getCompanyDocToolDefinition()];
+    return [
+      getCompanyDocToolDefinition(),
+      ...this.snapshot.toolCatalog.tools.map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema
+      }))
+    ];
   }
 
-  callTool(name: string, args: unknown): PublishedDocumentBlock {
-    if (name !== "get_company_doc") {
+  callTool(name: string, args: unknown): RuntimeToolResult {
+    if (name === "get_company_doc") {
+      const docId = this.validateGetCompanyDocArgs(args);
+      return this.getCompanyDoc(docId);
+    }
+
+    const profile = this.snapshot.toolCatalog.tools.find((tool) => tool.name === name);
+    if (!profile) {
       throw new RuntimeValidationError(`Unknown tool '${name}'.`);
     }
 
-    const docId = this.validateGetCompanyDocArgs(args);
-    return this.getCompanyDoc(docId);
+    const selectedVariant = this.validateContextToolArgs(profile, args);
+    const variant = profile.variants.find((candidate) => candidate.value === selectedVariant);
+    if (!variant) {
+      throw new RuntimeValidationError(
+        `Variant '${selectedVariant}' is not active for Context Tool '${profile.name}'.`
+      );
+    }
+
+    const documents = variant.documentIds.map((docId) => this.getCompanyDoc(docId));
+    return {
+      toolName: profile.name,
+      buildId: this.snapshot.buildInfo.buildId,
+      arguments: { [profile.parameter.name]: selectedVariant },
+      selectedVariant,
+      returnedDocIds: variant.documentIds,
+      outputMode: "whole_documents",
+      truncated: false,
+      documents
+    };
   }
 
   private docIdFromResourceUri(resourceUri: string): string {
@@ -98,6 +131,32 @@ export class CompanyContextRuntime {
     }
 
     return docId;
+  }
+
+  private validateContextToolArgs(profile: ManifestRetrievalProfile, args: unknown): string {
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      throw new RuntimeValidationError(`${profile.name} requires an object argument with ${profile.parameter.name}.`);
+    }
+
+    const entries = Object.entries(args);
+    if (entries.length !== 1 || !(profile.parameter.name in args)) {
+      throw new RuntimeValidationError(`${profile.name} accepts exactly one argument: ${profile.parameter.name}.`);
+    }
+
+    const value = (args as Record<string, unknown>)[profile.parameter.name];
+    if (typeof value !== "string" || value.length === 0) {
+      throw new RuntimeValidationError(`${profile.name} ${profile.parameter.name} must be a non-empty string.`);
+    }
+
+    if (!profile.parameter.allowedValues.includes(value)) {
+      throw new RuntimeValidationError(
+        `Invalid value '${value}' for ${profile.parameter.name}. Allowed values: ${profile.parameter.allowedValues.join(
+          ", "
+        )}.`
+      );
+    }
+
+    return value;
   }
 }
 

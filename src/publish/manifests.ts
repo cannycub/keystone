@@ -1,0 +1,147 @@
+import type {
+  ManifestRetrievalProfile,
+  PublishedDocument,
+  ToolManifest,
+  ToolManifestVariant,
+  ValidationDiagnostic
+} from "../domain/types.js";
+
+const APPROVED_STARTER_TOOL_NAMES = new Set([
+  "get_coding_standards",
+  "get_deployment_process",
+  "get_service_design",
+  "get_service_map",
+  "get_suspensions_context"
+]);
+
+export function compileToolManifests(
+  manifests: ToolManifest[],
+  documentsById: Record<string, PublishedDocument>,
+  diagnostics: ValidationDiagnostic[]
+): ManifestRetrievalProfile[] {
+  const profiles: ManifestRetrievalProfile[] = [];
+
+  for (const manifest of manifests) {
+    const manifestDiagnostics = validateManifest(manifest, documentsById);
+    diagnostics.push(...manifestDiagnostics);
+
+    if (manifestDiagnostics.some((diagnostic) => diagnostic.activationEffect === "held_back")) {
+      continue;
+    }
+
+    const profile: ManifestRetrievalProfile = {
+      name: manifest.name,
+      description: manifest.description,
+      parameter: {
+        ...manifest.parameter,
+        allowedValues: manifest.parameter.allowedValues
+      },
+      variants: manifest.variants.map((variant) => ({
+        ...variant,
+        documentIds: variant.documentIds
+      })),
+      inputSchema: strictEnumInputSchema(manifest.parameter.name, manifest.parameter.description, manifest.parameter.allowedValues),
+      active: true
+    };
+
+    profiles.push(profile);
+    diagnostics.push({
+      subject: { kind: "tool_manifest", id: manifest.name },
+      severity: "info",
+      code: "context_tool_active",
+      message: `Context Tool '${manifest.name}' is active.`,
+      activationEffect: "active"
+    });
+  }
+
+  return profiles;
+}
+
+export function strictEnumInputSchema(name: string, description: string, allowedValues: string[]): Record<string, unknown> {
+  return {
+    type: "object",
+    required: [name],
+    additionalProperties: false,
+    properties: {
+      [name]: {
+        type: "string",
+        description,
+        enum: allowedValues
+      }
+    }
+  };
+}
+
+function validateManifest(
+  manifest: ToolManifest,
+  documentsById: Record<string, PublishedDocument>
+): ValidationDiagnostic[] {
+  const diagnostics: ValidationDiagnostic[] = [];
+
+  if (!isApprovedToolName(manifest.name)) {
+    diagnostics.push({
+      subject: { kind: "tool_manifest", id: manifest.name },
+      severity: "error",
+      code: "invalid_context_tool_name",
+      message: `Context Tool '${manifest.name}' must use get_<topic>_context or an approved starter tool name.`,
+      activationEffect: "held_back"
+    });
+  }
+
+  const variantValues = new Set(manifest.variants.map((variant) => variant.value));
+  const allowedValues = new Set(manifest.parameter.allowedValues);
+
+  for (const allowedValue of allowedValues) {
+    if (!variantValues.has(allowedValue)) {
+      diagnostics.push({
+        subject: { kind: "tool_manifest", id: manifest.name },
+        severity: "error",
+        code: "missing_variant_for_enum_value",
+        message: `Context Tool '${manifest.name}' is missing a Variant for '${allowedValue}'.`,
+        dependency: { kind: "strict_enum_parameter", id: manifest.parameter.name, value: allowedValue },
+        activationEffect: "held_back"
+      });
+    }
+  }
+
+  for (const variant of manifest.variants) {
+    if (!allowedValues.has(variant.value)) {
+      diagnostics.push({
+        subject: { kind: "tool_variant", id: `${manifest.name}:${variant.value}` },
+        severity: "error",
+        code: "variant_value_not_allowed",
+        message: `Variant '${variant.value}' is not listed in the strict enum parameter '${manifest.parameter.name}'.`,
+        dependency: { kind: "strict_enum_parameter", id: manifest.parameter.name },
+        activationEffect: "held_back"
+      });
+    }
+
+    validateVariantDocuments(manifest.name, variant, documentsById, diagnostics);
+  }
+
+  return diagnostics;
+}
+
+function validateVariantDocuments(
+  toolName: string,
+  variant: ToolManifestVariant,
+  documentsById: Record<string, PublishedDocument>,
+  diagnostics: ValidationDiagnostic[]
+): void {
+  for (const docId of variant.documentIds) {
+    if (!documentsById[docId]) {
+      diagnostics.push({
+        subject: { kind: "tool_variant", id: `${toolName}:${variant.value}` },
+        severity: "error",
+        code: "unknown_document_identity",
+        message: `Variant '${variant.value}' references unknown Document Identity '${docId}'.`,
+        dependency: { kind: "document", id: docId },
+        activationEffect: "held_back"
+      });
+    }
+  }
+}
+
+function isApprovedToolName(name: string): boolean {
+  return APPROVED_STARTER_TOOL_NAMES.has(name) || /^get_[a-z0-9_]+_context$/.test(name);
+}

@@ -154,8 +154,21 @@ export interface PublishedDocumentBlock {
   body: string;
 }
 
+export interface ContextBundle {
+  toolName: string;
+  buildId: string;
+  arguments: Record<string, string>;
+  selectedVariant: string;
+  returnedDocIds: string[];
+  outputMode: "whole_documents";
+  truncated: false;
+  documents: PublishedDocumentBlock[];
+}
+
 export interface RuntimeToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
 }
+
+export type RuntimeToolResult = PublishedDocumentBlock | ContextBundle;

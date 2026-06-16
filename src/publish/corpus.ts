@@ -8,14 +8,17 @@ import type {
   PublishedDocumentCatalogEntry,
   RootCorpusIndex,
   SourceRecord,
+  ToolManifest,
   ToolCatalog,
   ValidationDiagnostic,
   ValidationReport
 } from "../domain/types.js";
+import { compileToolManifests } from "./manifests.js";
 
 export interface PublishCorpusSnapshotInput {
   build: BuildInformation;
   sourceRecords: SourceRecord[];
+  toolManifests?: ToolManifest[];
 }
 
 export function publishCorpusSnapshot(input: PublishCorpusSnapshotInput): PublishedCorpusSnapshot {
@@ -92,7 +95,9 @@ export function publishCorpusSnapshot(input: PublishCorpusSnapshotInput): Publis
     documents: Object.values(documentsById).map(toCatalogEntry)
   };
   const validationReport: ValidationReport = { diagnostics };
-  const toolCatalog: ToolCatalog = { tools: [] };
+  const toolCatalog: ToolCatalog = {
+    tools: compileToolManifests(input.toolManifests ?? [], documentsById, diagnostics)
+  };
   const buildInfo: BuildInformation = {
     corpusSchemaVersion: 1,
     ...input.build
