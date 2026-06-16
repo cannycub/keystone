@@ -82,12 +82,17 @@ export interface RootCorpusIndex {
   buildId: string;
   activationArtifact: true;
   artifacts: {
-    buildInformation: string;
-    documentCatalog: string;
-    toolCatalog: string;
-    validationReport: string;
-    documents: Record<string, string>;
+    buildInformation: string | CorpusArtifactReference;
+    documentCatalog: string | CorpusArtifactReference;
+    toolCatalog: string | CorpusArtifactReference;
+    validationReport: string | CorpusArtifactReference;
+    documents: Record<string, string | CorpusArtifactReference>;
   };
+}
+
+export interface CorpusArtifactReference {
+  key: string;
+  sha256?: string;
 }
 
 export interface ToolCatalog {
