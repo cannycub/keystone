@@ -17,6 +17,7 @@ export {
 } from "./storage/published-corpus-store.js";
 export { createHttpRuntimeService } from "./transports/http-runtime.js";
 export { createStdioRuntimeService } from "./transports/stdio-runtime.js";
+export { runV1AcceptanceDemo } from "./demo/v1-demo.js";
 export { createV1StarterFixtureCorpus, starterToolManifests } from "./fixtures/v1-starter-catalog.js";
 export { CompanyContextRuntime, DocumentNotFoundError, RuntimeValidationError } from "./runtime/company-context-runtime.js";
 export type {

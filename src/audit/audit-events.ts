@@ -90,6 +90,11 @@ export function auditHttpRuntimeService(service: HttpRuntimeService, sink: Audit
           latencyMs: Date.now() - started,
           error: response.body.error
         }, request.body));
+      } else if (response.status >= 200 && response.status < 300) {
+        const event = successEventFromHttpResponse(service.runtime.getStatus().buildId, request, response, Date.now() - started);
+        if (event) {
+          sink.emit(event);
+        }
       }
 
       return response;
@@ -200,6 +205,68 @@ function returnedDocIds(result: RuntimeToolResult): string[] {
   }
 
   return [result.docId];
+}
+
+function successEventFromHttpResponse(
+  buildId: string,
+  request: HttpRuntimeRequest,
+  response: HttpRuntimeResponse,
+  latencyMs: number
+): AuditEvent | undefined {
+  if (request.method === "POST" && request.path.startsWith("/mcp/tools/")) {
+    const toolName = request.path.slice("/mcp/tools/".length);
+    const event = withSafeArguments(
+      {
+        operation: toolName === "get_company_doc" ? "document_lookup" : "tool_call",
+        target: toolName === "get_company_doc" ? documentLookupTarget(response.body) : toolName,
+        returnedDocIds: docIdsFromResponseBody(response.body),
+        buildId,
+        latencyMs
+      },
+      request.body
+    );
+    return withCaller(event, callerFromBody(response.body));
+  }
+
+  if (request.method === "GET" && request.path.startsWith("/mcp/resources/")) {
+    const event: AuditEvent = {
+      operation: "resource_read",
+      target: decodeURIComponent(request.path.slice("/mcp/resources/".length)),
+      returnedDocIds: docIdsFromResponseBody(response.body),
+      buildId,
+      latencyMs
+    };
+    return withCaller(event, callerFromBody(response.body));
+  }
+
+  return undefined;
+}
+
+function docIdsFromResponseBody(body: unknown): string[] {
+  if (!body || typeof body !== "object") {
+    return [];
+  }
+  const maybeBundle = body as { returnedDocIds?: unknown; docId?: unknown };
+  if (Array.isArray(maybeBundle.returnedDocIds)) {
+    return maybeBundle.returnedDocIds.filter((value): value is string => typeof value === "string");
+  }
+  return typeof maybeBundle.docId === "string" ? [maybeBundle.docId] : [];
+}
+
+function documentLookupTarget(body: unknown): string {
+  const docIds = docIdsFromResponseBody(body);
+  return docIds[0] ?? "unknown";
+}
+
+function callerFromBody(body: unknown): CallerIdentity | undefined {
+  if (!body || typeof body !== "object" || !("caller" in body)) {
+    return undefined;
+  }
+  return (body as { caller?: CallerIdentity }).caller;
+}
+
+function withCaller(event: AuditEvent, caller: CallerIdentity | undefined): AuditEvent {
+  return caller ? { ...event, caller } : event;
 }
 
 function isContextBundle(result: RuntimeToolResult): result is ContextBundle {
