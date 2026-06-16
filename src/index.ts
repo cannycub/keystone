@@ -1,6 +1,7 @@
 export { getProjectDescriptor } from "./project.js";
 export type { ProjectDescriptor } from "./project.js";
 export { collectConfluencePages } from "./adapters/confluence.js";
+export { canonicalServiceIdentity, collectDatadogServiceMaps } from "./adapters/datadog-service-catalog.js";
 export { collectGitAuthoredMarkdown } from "./adapters/git-authored-markdown.js";
 export { publishCorpusSnapshot } from "./publish/corpus.js";
 export { compileToolManifests } from "./publish/manifests.js";
